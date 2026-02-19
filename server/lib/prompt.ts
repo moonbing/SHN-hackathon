@@ -43,12 +43,25 @@ export function generateCasePrompt(profile: PatientProfile, isMutation: boolean 
     }
 
     STEP REQUIREMENTS:
-    - Step 1: Basic HPI, vitals.
-    - Step 2: Labs (lipid, metabolic), confirming the comorbidities in the profile.
-    - Step 3: Lifestyle, diet, cost issues, or side effect history.
+    - Concise Content: Use bullet points for clinical data (vitals, labs, meds).
+    - Patient Visual: Include a "patient_visual" field with a descriptive 1-2 sentence prompt for a visual representation (e.g., "A 55-year-old male sitting in a clinical exam room, appearing slightly overweight but stable").
+    - Step 1: Basic HPI, vitals (bulleted).
+    - Step 2: Labs (lipid, metabolic), confirming the comorbidities in the profile (bulleted).
+    - Step 3: Lifestyle, diet, cost issues, or side effect history (bulleted).
     - Step 4: A twist or urging factor (e.g. foot ulcer, angina, blurry vision) that solidifies the treatment need.
     - MAKE IT REALISTIC. Do not be overly obvious.
     - Ensure the "correct" answer evolves or solidifies as steps progress.
+
+    OUTPUT FORMAT:
+    Return a STRICT JSON object with this structure:
+    {
+      "case_id": "string_uuid",
+      "steps": [
+        { "step": 1, "title": "Initial Presentation", "content": "Concise bulleted clinical data...", "patient_visual": "Visual description..." },
+        ...
+      ],
+      "hidden_truth": { ... }
+    }
   `;
 }
 

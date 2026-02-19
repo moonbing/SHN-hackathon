@@ -50,6 +50,7 @@ export async function registerRoutes(
         stepNumber: s.step,
         title: s.title,
         content: s.content,
+        patientVisual: s.patient_visual,
       }));
 
       const savedSteps: Step[] = [];

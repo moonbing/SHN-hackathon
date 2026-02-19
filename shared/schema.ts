@@ -21,6 +21,7 @@ export const steps = pgTable("steps", {
   stepNumber: integer("step_number").notNull(),
   title: text("title").notNull(),
   content: text("content").notNull(),
+  patientVisual: text("patient_visual"), // New field
   createdAt: timestamp("created_at").defaultNow(),
 });
 
