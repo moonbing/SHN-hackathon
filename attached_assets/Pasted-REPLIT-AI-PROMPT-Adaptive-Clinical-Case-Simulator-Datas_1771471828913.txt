@@ -1,0 +1,354 @@
+REPLIT AI PROMPT — Adaptive Clinical Case Simulator (Dataset-Integrated)
+
+Build a full-stack web app called:
+
+Adaptive Clinical Case Simulator — T2DM Pharmacotherapy (ADA 2026 + Canada 2024 + AACE 2023 + CCS 2022)
+
+This system trains pharmacologic decision-making for Type 2 Diabetes via:
+
+Stepwise AI-generated case reveal (4 steps)
+
+At every step, learner must select a medication (class or specific drug) and write justification
+
+Expert reasoning is shown after learner commits
+
+Similarity score vs expert reasoning at each step
+
+After full case completion, generate a mutation (one clinically significant change) and repeat all steps
+
+Do NOT show optimization engine until the very end of the entire original case (after Step 4); then show it again after the mutation run completes.
+
+The app must integrate these uploaded guideline sources as the canonical knowledge base:
+
+ADA 2026 Pharmacologic Approaches to Glycemic Treatment
+
+ADA 2026 Diabetes Care in the Hospital (for inpatient/transition constraints)
+
+Diabetes Canada 2024 Pharmacologic Glycemic Management Update
+
+Canadian Cardiovascular Society 2022 GLP-1 RA / SGLT2i cardiorenal risk reduction guidance
+
+ADA/EASD 2022 consensus report on management of hyperglycemia
+
+AACE 2023 Comprehensive Type 2 Diabetes Management Algorithm update
+
+The AI “expert” must be consistent with these sources and must explicitly consider: cardiorenal protection, hypoglycemia risk, weight effects, renal function thresholds, cost/access barriers, and clinical urgency.
+
+Tech stack:
+
+Next.js (App Router, TypeScript)
+
+TailwindCSS
+
+API routes
+
+LLM (Claude/OpenAI) for case generation + expert reasoning + evaluation + mutation
+
+Deterministic optimizer implemented locally (hidden until the end)
+
+Keep implementation lean, readable, and demo-ready.
+
+FILE STRUCTURE
+
+/app/page.tsx
+/app/api/generate-case/route.ts
+/app/api/evaluate-step/route.ts
+/app/api/mutate-case/route.ts
+/app/api/final-benchmark/route.ts (optional; or do final benchmarking client-side)
+/lib/medications.ts
+/lib/optimizer.ts
+/lib/scoring.ts
+/types/index.ts
+
+DATA INGESTION REQUIREMENT (IMPORTANT)
+
+The system must treat the uploaded PDFs as “guideline sources.”
+Because we can’t directly parse PDFs inside the browser reliably, implement one of these strategies:
+
+Preferred hackathon approach
+
+Manually define a concise structured knowledge layer in code (/lib/guidelines.ts) capturing:
+
+eligibility rules (eGFR limits, HF/ASCVD/CKD preference rules)
+
+class-level pros/cons (weight, hypo, cost, cardiorenal)
+
+escalation rules (A1C > target by >1.5%, severe symptomatic hyperglycemia → insulin, etc.)
+
+This structured layer must be derived from the uploaded sources and used to:
+
+constrain expert recommendations
+
+constrain optimizer eligibility
+
+drive explanation templates
+
+(Do NOT claim to have “trained on” or “embedded” the PDFs; instead: “rules derived from guideline sources.”)
+
+1) USER INPUT SCREEN
+
+Collect:
+
+Age, sex
+
+BMI
+
+A1C
+
+eGFR
+
+ASCVD (Y/N)
+
+Heart failure (Y/N)
+
+CKD (Y/N)
+
+Hypoglycemia risk/history (Y/N)
+
+Cost constraint (low/medium/high)
+
+Optional: current meds (metformin yes/no)
+
+Button: Generate Case
+
+2) API: GENERATE CASE (Stepwise Reveal)
+
+Route: /api/generate-case
+
+Prompt the model to produce a realistic T2DM case consistent with the patient inputs and guideline context.
+
+Hard requirements:
+
+4 steps only
+
+Each step adds clinically relevant new information
+
+Must be coherent and cumulative
+
+Must include information that changes recommended therapy as more is revealed (e.g., HF appears, CKD worsens, cost barrier, intolerance, etc.)
+
+Must include enough detail to justify medication decisions: symptoms, labs, comorbidities, preferences, contraindications.
+
+Return strict JSON:
+
+{
+"case_id": "string",
+"steps": [
+{ "step": 1, "title": "string", "content": "string" },
+{ "step": 2, "title": "string", "content": "string" },
+{ "step": 3, "title": "string", "content": "string" },
+{ "step": 4, "title": "string", "content": "string" }
+],
+"hidden_truth": {
+"key_guideline_drivers": ["string"],
+"intended_learning_objectives": ["string"]
+}
+}
+
+UI must only show step 1 initially.
+
+3) STEP INTERACTION (REPEATED EACH STEP)
+
+After showing current step:
+
+Learner must submit:
+
+Dropdown: medication class (Metformin, SGLT2i, GLP-1 RA, DPP-4i, SU, TZD, insulin, “other”)
+
+Optional 2nd dropdown if class chosen: specific drug name (optional, can be basic)
+
+Textarea justification (minimum length enforced; 3–5 sentences)
+
+Button: Submit Decision
+
+Do not allow moving forward without justification.
+
+4) API: EVALUATE STEP (Expert reasoning + similarity scoring)
+
+Route: /api/evaluate-step
+
+Inputs:
+
+patient profile
+
+step number
+
+all revealed case text so far (steps 1..current)
+
+learner medication choice
+
+learner justification
+
+Model must output:
+
+expert recommendation (class + optional drug)
+
+expert reasoning (structured)
+
+similarity score (0–100)
+
+missing considerations
+
+incorrect reasoning
+
+“what would change my mind” (1–2 triggers)
+
+Return STRICT JSON:
+
+{
+"expert_recommendation": { "class": "string", "drug": "string|null" },
+"expert_reasoning": {
+"guideline_drivers": ["string"],
+"patient_specific_factors": ["string"],
+"contraindications_or_cautions": ["string"],
+"tradeoffs": ["string"]
+},
+"similarity_score": number,
+"missing_considerations": ["string"],
+"incorrect_reasoning": ["string"],
+"mind_changers": ["string"]
+}
+
+Scoring instruction:
+
+Similarity is primarily reasoning alignment (not exact drug match)
+
+Penalize ignoring HF/CKD/ASCVD, renal thresholds, hypoglycemia risk, cost barriers, or severe symptomatic hyperglycemia.
+
+Reward patient-centered tradeoff reasoning.
+
+UI: show expert response only AFTER learner submits.
+
+Track similarity per step and compute average.
+
+5) END-OF-CASE: REVEAL HIDDEN OPTIMIZATION BENCHMARK (ONLY AFTER STEP 4)
+
+After step 4 evaluation is shown:
+Display a “Behind-the-Scenes Benchmark” panel (collapsed by default, but available).
+
+This panel reveals:
+
+Deterministic optimizer ranking of medication classes given final patient profile
+
+Where learner picked each step and where expert picked each step
+
+A “guideline driver checklist” showing which major drivers were satisfied
+
+Important:
+
+This optimizer must not be visible before step 4.
+
+6) MUTATION (TRANSFER TEST)
+
+After finishing original case:
+Route: /api/mutate-case
+
+Prompt model:
+
+Change exactly ONE clinically meaningful factor that shifts preferred therapy
+Examples:
+
+eGFR drops to 25
+
+new HF diagnosis
+
+cost barrier emerges
+
+new hypoglycemia episode
+
+intolerance to metformin
+
+hospitalization event requiring inpatient/transition considerations
+
+Return strict JSON:
+
+{
+"mutation_description": "string",
+"updated_steps": [
+{ "step": 1, "title": "string", "content": "string" },
+{ "step": 2, "title": "string", "content": "string" },
+{ "step": 3, "title": "string", "content": "string" },
+{ "step": 4, "title": "string", "content": "string" }
+]
+}
+
+Reset progression to step 1.
+Repeat the same decision + evaluation pipeline.
+After mutation run ends, reveal optimizer benchmark again.
+
+Final dashboard:
+
+Average similarity pre vs post mutation
+
+Per-step deltas
+
+“Adaptation score” = postAvg - preAvg
+
+Brief narrative summary of how reasoning changed.
+
+7) DETERMINISTIC OPTIMIZER (LOCAL, REVEALED ONLY AT END)
+
+Create /lib/medications.ts with class-level attributes:
+
+benefits: ASCVD, HF, CKD
+
+weight effect: loss/neutral/gain
+
+hypoglycemia risk: low/mod/high
+
+cost level: 1–3
+
+eGFR limits (null or numeric cutoff)
+
+notes
+
+Create /lib/optimizer.ts scoring formula (simple and explainable):
+score =
+(cv_priority * benefitASCVD) +
+(hf_priority * benefitHF) +
+(renal_priority * benefitCKD) +
+(weight_priority * weightModifier)
+
+(hypo_priority * hypoModifier)
+
+(cost_priority * costLevel)
+
+Exclude meds violating eGFR.
+
+Do NOT show this scoring in UI before step 4.
+At the end, show score breakdown clearly.
+
+UI REQUIREMENTS
+
+Step progress indicator (1–4)
+
+Clean clinical design (cards, spacing, readable typography)
+
+Similarity score bar + numeric score
+
+Locked progression until justification submitted
+
+Mutation visually highlighted
+
+Final analytics dashboard
+
+SAFETY / DISCLAIMER
+
+Add banner:
+“Educational simulation only. Not medical advice.”
+
+DONE CRITERIA
+
+Stepwise reveal works
+
+Learner must choose + justify each step
+
+Expert feedback appears after submission
+
+Similarity scoring works
+
+Mutation resets and repeats
+
+Optimizer revealed only at the end
+
+END PROMPT
