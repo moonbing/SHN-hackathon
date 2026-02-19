@@ -3,16 +3,23 @@ import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import Layout from "@/components/Layout";
+
+import LandingPage from "@/pages/LandingPage";
+import CaseSimulator from "@/pages/CaseSimulator";
+import BenchmarkDashboard from "@/pages/BenchmarkDashboard";
 import NotFound from "@/pages/not-found";
 
 function Router() {
   return (
-    <Switch>
-      {/* Add pages below */}
-      {/* <Route path="/" component={Home}/> */}
-      {/* Fallback to 404 */}
-      <Route component={NotFound} />
-    </Switch>
+    <Layout>
+      <Switch>
+        <Route path="/" component={LandingPage} />
+        <Route path="/case/:id" component={CaseSimulator} />
+        <Route path="/case/:id/benchmark" component={BenchmarkDashboard} />
+        <Route component={NotFound} />
+      </Switch>
+    </Layout>
   );
 }
 
